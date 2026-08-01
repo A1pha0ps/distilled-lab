@@ -15,3 +15,16 @@ go run .
 ```
 
 Then open the visualizer and connect to `localhost:8787`.
+
+## Run the visualizer locally
+
+In a second terminal:
+
+```bash
+cd visualizer
+npm install
+npm run dev
+```
+
+The hosted visualizer is also available at:
+https://distilled-raft-lab.kz72205273.chatgpt.site
