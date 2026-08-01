@@ -59,7 +59,7 @@ func (n *Network) Step() bool {
 	message := n.Queue[0]
 	n.Queue = n.Queue[1:]
 	if n.Sink != nil {
-		n.Sink.Event(Event{ID: message.ID, At: Timestamp(n.Now), Tone: "green", Text: fmt.Sprintf("%s delivered %s to %s", message.Kind, message.To, message.To)})
+		n.Sink.Event(Event{ID: message.ID, At: Timestamp(n.Now), Tone: "green", Text: fmt.Sprintf("%s delivered from %s to %s", message.Kind, message.From, message.To)})
 	}
 	if n.Deliver != nil {
 		n.Deliver(message)

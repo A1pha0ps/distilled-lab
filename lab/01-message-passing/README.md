@@ -22,3 +22,15 @@ go run ./example
 
 Then edit `../main.go` and add your own queue, delay, drop, and duplicate
 behavior.
+
+## Full solution
+
+The completed reference implementation is in `solution/main.go`. Run it with:
+
+```bash
+go run ./solution
+```
+
+Read it after attempting the template. Pay particular attention to the
+`network.Deliver` callback: the framework owns transport mechanics, while the
+node owns what a delivered message means.
