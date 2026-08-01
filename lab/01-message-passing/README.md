@@ -11,3 +11,14 @@ Implement:
 
 Questions: What does a timeout prove? Can a sender know whether a message was
 received?
+
+## Completed example
+
+Run the guided example before implementing the template:
+
+```bash
+go run ./example
+```
+
+Then edit `../main.go` and add your own queue, delay, drop, and duplicate
+behavior.
