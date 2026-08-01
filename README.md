@@ -7,6 +7,9 @@ A monorepo for learning distributed systems with Go and visualizing the results.
 - `lab/` — the Go process that owns the simulation.
 - `visualizer/` — the React UI that renders Go events.
 
+The learning labs live inside `lab/` as numbered folders. Start with
+`lab/01-message-passing` and work forward.
+
 ## Run the Go lab
 
 ```bash
