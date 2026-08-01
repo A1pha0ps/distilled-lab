@@ -1,11 +1,24 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+
+	"distilled/go-lab/framework"
+)
 
 type Version struct {
 	Node  string
 	Clock map[string]int
 	Value string
+}
+
+type Resolver struct{ Sink framework.Sink }
+
+func (r Resolver) Merge(left, right Version) Version {
+	if r.Sink != nil {
+		r.Sink.Event(framework.Event{Tone: "purple", Text: "merging concurrent versions"})
+	}
+	return MergeVersions(left, right)
 }
 
 func MergeVersions(left, right Version) Version {
@@ -14,4 +27,6 @@ func MergeVersions(left, right Version) Version {
 	return left
 }
 
-func main() { MergeVersions(Version{Node: "n-01"}, Version{Node: "n-02"}) }
+func main() {
+	Resolver{Sink: framework.ConsoleSink{}}.Merge(Version{Node: "n-01"}, Version{Node: "n-02"})
+}

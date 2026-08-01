@@ -6,6 +6,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 
 	"distilled/go-lab/framework"
 )
@@ -28,11 +29,22 @@ func (n *Node) Receive(message framework.Message) {
 }
 
 func main() {
-	network := framework.NewNetwork(framework.ConsoleSink{})
+	visualizer := framework.NewVisualizerSink()
+	go func() { log.Fatal(visualizer.Start(":8787")) }()
+
+	network := framework.NewNetwork(framework.MultiSink{framework.ConsoleSink{}, visualizer})
 	nodes := map[string]*Node{}
 	for _, id := range []string{"n-01", "n-02", "n-03"} {
 		nodes[id] = &Node{ID: id, Network: network}
 	}
+	visualizer.Snapshot([]framework.NodeState{
+		{ID: "n-01", Role: "leader", Term: 1, Online: true},
+		{ID: "n-02", Role: "follower", Term: 1, Online: true},
+		{ID: "n-03", Role: "follower", Term: 1, Online: true},
+		{ID: "n-04", Role: "follower", Term: 1, Online: true},
+		{ID: "n-05", Role: "follower", Term: 1, Online: true},
+	})
+	fmt.Println("visualizer available at http://localhost:8787")
 
 	// This callback is the boundary between the framework's network and the
 	// lab's node algorithm.
@@ -45,35 +57,51 @@ func main() {
 		node.Receive(message)
 	}
 
-	fmt.Println("--- normal asynchronous delivery ---")
-	network.Send("n-01", "n-02", "ping", "hello")
-	fmt.Println("the ping is queued; no node has received it yet")
-	network.Step() // deliver ping; n-02 queues an ack
-	network.Step() // deliver ack
+	stage := 0
+	for action := range visualizer.Controls() {
+		switch action {
+		case "reset":
+			stage = 0
+			network.Heal()
+			visualizer.Event(framework.Event{Tone: "blue", Text: "simulation reset; press Advance Go lab to begin"})
+		case "kill-leader":
+			network.Partition([]string{"n-01"}, []string{"n-02", "n-03"})
+			visualizer.Event(framework.Event{Tone: "red", Text: "n-01 isolated from n-02 and n-03"})
+		case "step":
+			runStage(stage, network, visualizer)
+			stage++
+		}
+	}
+}
 
-	fmt.Println("\n--- duplicate messages ---")
-	network.Send("n-01", "n-02", "ping", "same command")
-	network.Send("n-01", "n-02", "ping", "same command")
-	network.Step()
-	network.Step()
-	network.Step()
-	network.Step()
-
-	fmt.Println("\n--- one dropped message ---")
-	network.DropNextMessage("n-01", "n-02")
-	network.Send("n-01", "n-02", "ping", "this never arrives")
-	network.Step() // nothing is queued because the message was dropped
-
-	fmt.Println("\n--- network partition ---")
-	network.Partition([]string{"n-01"}, []string{"n-02", "n-03"})
-	network.Send("n-01", "n-02", "ping", "partitioned")
-	network.Step() // dropped at send time while the partition exists
-
-	fmt.Println("\n--- heal the partition ---")
-	network.Heal()
-	network.Send("n-01", "n-02", "ping", "works again")
-	network.Step()
-	network.Step()
-
-	fmt.Printf("\nmessages processed: n-01=%d n-02=%d n-03=%d\n", nodes["n-01"].Received, nodes["n-02"].Received, nodes["n-03"].Received)
+func runStage(stage int, network *framework.Network, visualizer *framework.VisualizerSink) {
+	switch stage {
+	case 0:
+		visualizer.Event(framework.Event{Tone: "blue", Text: "n-01 queued a ping for n-02"})
+		network.Send("n-01", "n-02", "ping", "hello")
+	case 1:
+		network.Step()
+	case 2:
+		network.Step()
+	case 3:
+		visualizer.Event(framework.Event{Tone: "yellow", Text: "sending the same message twice"})
+		network.Send("n-01", "n-02", "ping", "duplicate")
+		network.Send("n-01", "n-02", "ping", "duplicate")
+	case 4, 5, 6, 7:
+		network.Step()
+	case 8:
+		network.DropNextMessage("n-01", "n-02")
+		network.Send("n-01", "n-02", "ping", "dropped")
+	case 9:
+		network.Partition([]string{"n-01"}, []string{"n-02", "n-03"})
+		network.Send("n-01", "n-02", "ping", "partitioned")
+	case 10:
+		network.Heal()
+		visualizer.Event(framework.Event{Tone: "green", Text: "partition healed"})
+		network.Send("n-01", "n-02", "ping", "works again")
+	case 11, 12:
+		network.Step()
+	default:
+		visualizer.Event(framework.Event{Tone: "green", Text: "Lab 01 scenario complete; reset to run it again"})
+	}
 }

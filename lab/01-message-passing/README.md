@@ -31,6 +31,10 @@ The completed reference implementation is in `solution/main.go`. Run it with:
 go run ./solution
 ```
 
+While it is running, open the local visualizer and choose **Connect
+localhost:8787**. The solution emits snapshots, RPCs, and delivery events to
+the graph. Run only one lab on port `8787` at a time.
+
 Read it after attempting the template. Pay particular attention to the
 `network.Deliver` callback: the framework owns transport mechanics, while the
 node owns what a delivered message means.
