@@ -29,10 +29,19 @@ type Event struct {
 	Text string `json:"text"`
 }
 
+type RPC struct {
+	ID     int    `json:"id"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Kind   string `json:"kind"`
+	Status string `json:"status"`
+}
+
 type Message struct {
 	Type  string  `json:"type"`
 	Nodes []Node  `json:"nodes,omitempty"`
 	Event *Event  `json:"event,omitempty"`
+	RPC   *RPC    `json:"rpc,omitempty"`
 }
 
 type Lab struct {
@@ -64,6 +73,17 @@ func (l *Lab) emit(tone, text string) {
 	}
 }
 
+func (l *Lab) emitRPC(from, to, kind string) {
+	l.mu.Lock()
+	l.eventID++
+	message := Message{Type: "rpc", RPC: &RPC{ID: l.eventID, From: from, To: to, Kind: kind, Status: "sent"}}
+	data, _ := json.Marshal(message)
+	for client := range l.clients {
+		select { case client <- data: default: }
+	}
+	l.mu.Unlock()
+}
+
 func (l *Lab) broadcastSnapshot() {
 	l.mu.Lock()
 	data, _ := json.Marshal(l.snapshot())
@@ -75,7 +95,15 @@ func (l *Lab) step() {
 	l.mu.Lock()
 	leader := -1
 	for i := range l.nodes { if l.nodes[i].Online && l.nodes[i].Role == "leader" { leader = i } }
-	if leader >= 0 { l.mu.Unlock(); l.emit("blue", l.nodes[leader].ID+" sent heartbeat to live peers"); return }
+	if leader >= 0 {
+		leaderID := l.nodes[leader].ID
+		targets := make([]string, 0, len(l.nodes)-1)
+		for i := range l.nodes { if i != leader && l.nodes[i].Online { targets = append(targets, l.nodes[i].ID) } }
+		l.mu.Unlock()
+		for _, target := range targets { l.emitRPC(leaderID, target, "heartbeat") }
+		l.emit("blue", leaderID+" sent heartbeat to live peers")
+		return
+	}
 	for i := range l.nodes { if l.nodes[i].Online { l.nodes[i].Role = "follower"; l.nodes[i].Term++ } }
 	for i := range l.nodes { if l.nodes[i].Online { l.nodes[i].Role = "leader"; l.mu.Unlock(); l.emit("green", l.nodes[i].ID+" won a majority and became leader"); l.broadcastSnapshot(); return } }
 	l.mu.Unlock()
